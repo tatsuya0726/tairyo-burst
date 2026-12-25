@@ -1,0 +1,7 @@
+// 着水から食いつきまでの待ち時間を、実際の投げる処理で計測。 node tools/bite.mjs [index.htmlのパス] [海0-2]
+import { chromium } from 'playwright-core'; import { pathToFileURL } from 'node:url';
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }); const p = await b.newPage({ viewport: { width: 480, height: 270 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.stack.slice(0, 300)));
+await p.goto(pathToFileURL(process.argv[2] || 'index.html').href + '#devfast'); await p.waitForFunction('window.__g', null, { timeout: 40000 });
+console.log((await p.evaluate((ST) => { const G = __g, g = G.g, out = []; document.querySelector('#start').click(); G.save.medals = 1e6;
+  for (const st of [ST]) { G.save.stage = st; G.setStage(st); G.toAim(); const w = []; let none = 0; for (let n = 0; n < 80; n++) { for (let i = 0; i < 40; i++) G.stepOnly(1 / 60); G.aim.set((Math.random() - 0.5) * 14, 0, -14 + Math.random() * 13); G.cast(); let t = 0; while (g.st === 'cast') G.stepOnly(1 / 60); while (g.st === 'wait' && t < 40) { G.stepOnly(1 / 60); t += 1 / 60; } if (g.st !== 'bite') none++; w.push(t); if (g.cand) { g.cand.st = 'flee'; g.cand.t = 0; } g.cand = null; g.lure = null; document.querySelector('#bite').classList.add('off'); G.toAim(); }
+    w.sort((a, b) => a - b); out.push(`海${st + 1}: 中央値${w[40].toFixed(2)}秒 90%点${w[72].toFixed(2)}秒 最大${w[79].toFixed(2)}秒 食わず${none}/80`); } return out; }, +(process.argv[3] || 0))).join('\n')); console.log('errors', errs.length, errs.slice(0, 2)); await b.close();

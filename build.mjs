@@ -1,0 +1,13 @@
+import { build } from 'esbuild';
+import { readFileSync as rd, writeFileSync as wr, readdirSync, mkdirSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+// 使用文字だけに絞ったフォント（SIL OFL 1.1）。PYFT に pyftsubset のパスを渡した時だけ再生成
+const src = readdirSync('src').map((f) => rd('src/' + f, 'utf8')).join(''); const chars = [...new Set(src + '0123456789×！？…')].filter((c) => c >= ' ').sort().join(''); mkdirSync('fonts', { recursive: true });
+if (process.env.PYFT) { wr('fonts/chars.txt', chars); for (const [n, p] of [['dela', 'dela-gothic-one/files/dela-gothic-one-japanese-400-normal.woff2'], ['delaL', 'dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2'], ['maru', 'm-plus-rounded-1c/files/m-plus-rounded-1c-japanese-800-normal.woff2'], ['maruL', 'm-plus-rounded-1c/files/m-plus-rounded-1c-latin-800-normal.woff2']]) execFileSync(process.env.PYFT, ['node_modules/@fontsource/' + p, '--text-file=fonts/chars.txt', '--flavor=woff2', '--layout-features=*', `--output-file=fonts/${n}.woff2`]); }
+const F = (n, fam, r) => existsSync(`fonts/${n}.woff2`) ? `@font-face{font-family:${fam};src:url(data:font/woff2;base64,${rd(`fonts/${n}.woff2`).toString('base64')}) format("woff2");${r}}` : '';
+const wk = (await build({ entryPoints: ['src/worker.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2021' })).outputFiles[0].text;
+const L = 'unicode-range:U+0020-007E'; const r = await build({ define: { WORKER_SRC: JSON.stringify(wk) }, entryPoints: ['src/main.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2021', legalComments: 'none', logLevel: 'info' });
+const js = r.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
+const css = [F('dela', 'Dela', ''), F('delaL', 'Dela', L), F('maru', 'Maru', ''), F('maruL', 'Maru', L)].join('') + rd('src/style.css', 'utf8');
+wr('index.html', `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>大漁バースト！</title><meta name="description" content="タップで投げて一本釣り！ ブラウザーで遊べる3D釣りアクション"><meta name="theme-color" content="#062a4a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="大漁バースト！"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><!-- three.js (MIT) / Dela Gothic One, M PLUS Rounded 1c (SIL OFL 1.1) --><style>${css}</style></head><body><script>${js}</script></body></html>`);
+console.log('index.html', (rd('index.html').length / 1e6).toFixed(2), 'MB');
